@@ -1,0 +1,260 @@
+{
+  "name": "crux-lang",
+  "displayName": "Crux Language Support",
+  "description": "Syntax highlighting, formatting, diagnostics, LSP integration, CodeLens, and test runner support for Crux (.rx) and RXD (.rxd).",
+  "version": "1.0.0",
+  "publisher": "Crux-Lang",
+  "license": "MIT",
+  "icon": "assets/crux-logo.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Crux-Lang/vscode-crux.git"
+  },
+  "homepage": "https://github.com/Crux-Lang/vscode-crux#readme",
+  "bugs": {
+    "url": "https://github.com/Crux-Lang/vscode-crux/issues"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters",
+    "Snippets"
+  ],
+  "keywords": [
+    "crux",
+    "rx",
+    "rxd",
+    "lsp",
+    "systems",
+    "security",
+    "ml"
+  ],
+  "main": "./src/extension.js",
+  "browser": "./src/web/extension.js",
+  "activationEvents": [
+    "onLanguage:crux",
+    "onLanguage:rxd",
+    "workspaceContains:**/crux.rxd"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "crux",
+        "aliases": [
+          "Crux",
+          "crux",
+          "rx"
+        ],
+        "extensions": [
+          ".rx"
+        ],
+        "firstLine": "^\\s*(//|/\\*|fn\\s|bake\\s|summon\\s|struct\\s|enum\\s|const\\s|let\\s|mut\\s|spec\\s|alias\\s)",
+        "configuration": "./language-configuration/crux.language-configuration.json",
+        "icon": {
+          "light": "./assets/crux-file.svg",
+          "dark": "./assets/crux-file.svg"
+        }
+      },
+      {
+        "id": "rxd",
+        "aliases": [
+          "RXD",
+          "rxd",
+          "Crux Manifest"
+        ],
+        "extensions": [
+          ".rxd"
+        ],
+        "filenames": [
+          "crux.rxd",
+          "crux.lock.rxd",
+          "bootstrap.lock.rxd"
+        ],
+        "configuration": "./language-configuration/rxd.language-configuration.json",
+        "icon": {
+          "light": "./assets/rxd-file.svg",
+          "dark": "./assets/rxd-file.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "crux",
+        "scopeName": "source.crux",
+        "path": "./syntaxes/crux.tmLanguage.json"
+      },
+      {
+        "language": "rxd",
+        "scopeName": "source.rxd",
+        "path": "./syntaxes/rxd.tmLanguage.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "crux-icons",
+        "label": "Crux File Icons",
+        "path": "./icons/crux-icon-theme.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "crux",
+        "path": "./snippets/crux.code-snippets"
+      },
+      {
+        "language": "rxd",
+        "path": "./snippets/rxd.code-snippets"
+      }
+    ],
+    "semanticTokenModifiers": [
+      {
+        "id": "secret",
+        "description": "Secret value with constant-time and zeroization guarantees"
+      },
+      {
+        "id": "tainted",
+        "description": "Untrusted tainted input requiring sanitization"
+      },
+      {
+        "id": "unchecked",
+        "description": "Unchecked low-level pointer or hardware block"
+      },
+      {
+        "id": "bakePure",
+        "description": "Compile-time pure function"
+      },
+      {
+        "id": "osContract",
+        "description": "Portable OS capability call"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "crux",
+        "scopes": {
+          "variable.secret": [
+            "variable.other.secret.crux",
+            "constant.other.crux"
+          ],
+          "variable.tainted": [
+            "variable.other.tainted.crux",
+            "markup.changed.crux"
+          ],
+          "function.bakePure": [
+            "entity.name.function.macro.crux",
+            "support.function.crux"
+          ],
+          "function.osContract": [
+            "support.function.os.crux",
+            "support.function.crux"
+          ],
+          "keyword.unchecked": [
+            "keyword.control.unsafe.crux",
+            "invalid.deprecated"
+          ]
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "crux.runFile",
+        "title": "Crux: Run Current File",
+        "icon": "$(play)"
+      },
+      {
+        "command": "crux.checkWorkspace",
+        "title": "Crux: Check Workspace (--dead-code --ssa)"
+      },
+      {
+        "command": "crux.testWorkspace",
+        "title": "Crux: Run All Tests (crux test)"
+      },
+      {
+        "command": "crux.buildWorkspace",
+        "title": "Crux: Build Project (crux build)"
+      },
+      {
+        "command": "crux.verifySelfhost",
+        "title": "Crux: Verify Self-Host Fixed Point (crux verify)"
+      },
+      {
+        "command": "crux.auditOs",
+        "title": "Crux: Audit OS Capabilities (--os)"
+      },
+      {
+        "command": "crux.auditSecurity",
+        "title": "Crux: Audit Security Boundaries (--boundaries)"
+      },
+      {
+        "command": "crux.auditAi",
+        "title": "Crux: Audit ML Kernels (--ai)"
+      },
+      {
+        "command": "crux.explainError",
+        "title": "Crux: Explain Error Code..."
+      },
+      {
+        "command": "crux.restartServer",
+        "title": "Crux: Restart Language Server"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "when": "resourceLangId == crux",
+          "command": "crux.runFile",
+          "group": "navigation"
+        }
+      ]
+    },
+    "taskDefinitions": [
+      {
+        "type": "crux",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Crux CLI subcommand (build, test, verify, check, compile, audit)."
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Additional arguments passed to crux."
+          }
+        }
+      }
+    ],
+    "configuration": {
+      "title": "Crux",
+      "properties": {
+        "crux.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the crux executable (auto-detected from workspace, ~/.crux/bin, ~/.local/bin, or PATH when empty)."
+        },
+        "crux.enableLsp": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the crux lsp language server."
+        },
+        "crux.codeLens.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Run and Audit CodeLens links above fn main() and in crux.rxd."
+        },
+        "crux.statusBar.showCapabilities": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show detected OS capability mask for the active file in the status bar."
+        }
+      }
+    }
+  }
+}

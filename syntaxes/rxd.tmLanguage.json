@@ -1,0 +1,81 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "RXD",
+  "scopeName": "source.rxd",
+  "fileTypes": [
+    "rxd"
+  ],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#sections" },
+    { "include": "#keys" },
+    { "include": "#units-and-numbers" },
+    { "include": "#booleans" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.rxd",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.rxd",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.rxd",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.rxd",
+          "match": "\\\\."
+        },
+        {
+          "name": "entity.name.namespace.rxd",
+          "match": "@[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+"
+        }
+      ]
+    },
+    "sections": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_.-]*)\\s*(?=\\{)",
+      "captures": {
+        "1": { "name": "entity.name.section.rxd" }
+      }
+    },
+    "keys": {
+      "match": "^\\s*([A-Za-z_][A-Za-z0-9_.-]*)\\s+(?=[\"-0-9\\[{]|true|false)",
+      "captures": {
+        "1": { "name": "support.type.property-name.rxd" }
+      }
+    },
+    "units-and-numbers": {
+      "patterns": [
+        {
+          "match": "-?\\b([0-9][0-9_]*)(B|KB|MB|GB|TB|ns|us|ms|s|m|h)\\b",
+          "captures": {
+            "1": { "name": "constant.numeric.integer.rxd" },
+            "2": { "name": "keyword.other.unit.rxd" }
+          }
+        },
+        {
+          "name": "constant.numeric.hex.rxd",
+          "match": "\\b0[xX][0-9a-fA-F_]+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.rxd",
+          "match": "-?\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "booleans": {
+      "name": "constant.language.rxd",
+      "match": "\\b(true|false|none)\\b"
+    }
+  }
+}

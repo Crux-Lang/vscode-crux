@@ -1,0 +1,36 @@
+{
+  "iconDefinitions": {
+    "_crux_rx": {
+      "iconPath": "../assets/crux-file.svg"
+    },
+    "_crux_rxd": {
+      "iconPath": "../assets/rxd-file.svg"
+    },
+    "_file": {
+      "iconPath": "../assets/generic-file.svg"
+    },
+    "_folder": {
+      "iconPath": "../assets/folder.svg"
+    },
+    "_folder_open": {
+      "iconPath": "../assets/folder-open.svg"
+    }
+  },
+  "file": "_file",
+  "folder": "_folder",
+  "folderExpanded": "_folder_open",
+  "fileExtensions": {
+    "rx": "_crux_rx",
+    "rxd": "_crux_rxd"
+  },
+  "fileNames": {
+    "crux.rxd": "_crux_rxd",
+    "crux.lock.rxd": "_crux_rxd",
+    "bootstrap.lock.rxd": "_crux_rxd"
+  },
+  "languageIds": {
+    "crux": "_crux_rx",
+    "rxd": "_crux_rxd"
+  },
+  "hidesExplorerArrows": false
+}

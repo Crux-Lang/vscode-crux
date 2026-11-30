@@ -1,0 +1,30 @@
+{
+  "Crux Project Manifest": {
+    "prefix": "cruxrxd",
+    "body": [
+      "pkg {",
+      "    name     \"@${1:org}/${2:app}\"",
+      "    version  \"0.1.0\"",
+      "    edition  \"2026\"",
+      "    license  \"MIT\"",
+      "}",
+      "",
+      "target {",
+      "    default  \"x86_64-linux-none\"",
+      "}",
+      "",
+      "limits {",
+      "    arena_budget  128MB",
+      "    check_budget  250ms",
+      "}",
+      "",
+      "compiler {",
+      "    output   \"bin/${2:app}\"",
+      "    modules  [",
+      "        \"src/main.rx\",",
+      "    ]",
+      "}"
+    ],
+    "description": "Standard crux.rxd project manifest"
+  }
+}

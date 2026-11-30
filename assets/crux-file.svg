@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Bold geometric R (Crux source .rx) -->
+  <path fill-rule="evenodd"
+        d="M2.5 5 H10.5 L12.6 7.1 V10.6 L10.4 12.8 H8.2 L12.5 19 H9.4 L5.4 13 H5 V19 H2.5 Z M5 7.4 V10.4 H9.6 L10.2 9.8 V8 L9.6 7.4 Z"
+        fill="#A855F7"/>
+  <!-- Matching sharp X -->
+  <path d="M13.4 5 H16.5 L18 9.2 L19.5 5 H22.5 L19.5 12 L22.5 19 H19.5 L18 14.8 L16.5 19 H13.4 L16.5 12 Z"
+        fill="#C084FC"/>
+</svg>

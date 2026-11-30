@@ -1,0 +1,89 @@
+{
+  "Main Entry Point": {
+    "prefix": "main",
+    "body": [
+      "fn main() -> i64 {",
+      "    $0",
+      "    return 0",
+      "}"
+    ],
+    "description": "Crux main() entry point"
+  },
+  "Function": {
+    "prefix": "fn",
+    "body": [
+      "fn ${1:name}(${2:x: i64}) -> ${3:i64} {",
+      "    $0",
+      "    return 0",
+      "}"
+    ],
+    "description": "Crux function definition"
+  },
+  "Compile-Time Bake Function": {
+    "prefix": "bakefn",
+    "body": [
+      "bake fn ${1:name}(${2:x: i64}) -> ${3:i64} {",
+      "    $0",
+      "    return 0",
+      "}"
+    ],
+    "description": "Pure compile-time function"
+  },
+  "Struct Definition": {
+    "prefix": "struct",
+    "body": [
+      "struct ${1:Name} {",
+      "    ${2:field}: ${3:i64}",
+      "}"
+    ],
+    "description": "Crux struct definition"
+  },
+  "Enum Definition": {
+    "prefix": "enum",
+    "body": [
+      "enum ${1:Name} {",
+      "    ${2:VariantA},",
+      "    ${3:VariantB}",
+      "}"
+    ],
+    "description": "Crux enum definition"
+  },
+  "When Match": {
+    "prefix": "when",
+    "body": [
+      "when ${1:value} {",
+      "    ${2:Pattern} => ${3:expr},",
+      "    _ => ${4:default}",
+      "}"
+    ],
+    "description": "Exhaustive pattern match"
+  },
+  "Scoped Extent": {
+    "prefix": "extent",
+    "body": [
+      "with extent ${1:ext} = ${2:64KB} {",
+      "    $0",
+      "}"
+    ],
+    "description": "Lexical extent arena block"
+  },
+  "Open and Read File": {
+    "prefix": "osopen",
+    "body": [
+      "let ${1:fd}: i64 = os_open(${2:path}, os_intent_read(), 0)",
+      "if ${1:fd} < 0 { return OS_ERR_NOT_FOUND }",
+      "$0",
+      "os_close(${1:fd})"
+    ],
+    "description": "Portable OS file open helper"
+  },
+  "Unchecked Block": {
+    "prefix": "unchecked",
+    "body": [
+      "unchecked {",
+      "    $0",
+      "}"
+    ],
+    "description": "Unchecked low-level block"
+  }
+}

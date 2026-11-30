@@ -1,0 +1,240 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Crux",
+  "scopeName": "source.crux",
+  "fileTypes": [
+    "rx"
+  ],
+  "patterns": [
+    { "include": "#trojan-source" },
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#chars" },
+    { "include": "#declarations" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#builtins" },
+    { "include": "#numbers" },
+    { "include": "#operators" },
+    { "include": "#functions-call" }
+  ],
+  "repository": {
+    "trojan-source": {
+      "name": "invalid.illegal.trojan-source.crux",
+      "match": "[\\u202A-\\u202E\\u200E\\u200F\\u2066-\\u2069]"
+    },
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.documentation.crux",
+          "match": "///.*$"
+        },
+        {
+          "name": "comment.line.double-slash.crux",
+          "match": "//.*$"
+        },
+        { "include": "#block-comment" }
+      ]
+    },
+    "block-comment": {
+      "name": "comment.block.crux",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "patterns": [
+        { "include": "#block-comment" },
+        { "include": "#trojan-source" }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.crux",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        { "include": "#trojan-source" },
+        {
+          "name": "constant.character.escape.crux",
+          "match": "\\\\([\\\\\"'nrt0]|x[0-9a-fA-F]{2}|u\\{[0-9a-fA-F]+\\})"
+        },
+        {
+          "name": "constant.character.escape.brace.crux",
+          "match": "\\{\\{|\\}\\}"
+        },
+        {
+          "name": "meta.interpolation.crux",
+          "begin": "\\{(?=[A-Za-z0-9_(\\-\\.])",
+          "beginCaptures": {
+            "0": { "name": "punctuation.section.interpolation.begin.crux" }
+          },
+          "end": "\\}|(?=\")",
+          "endCaptures": {
+            "0": { "name": "punctuation.section.interpolation.end.crux" }
+          },
+          "patterns": [
+            { "include": "#keywords" },
+            { "include": "#numbers" },
+            { "include": "#operators" },
+            { "include": "#functions-call" }
+          ]
+        }
+      ]
+    },
+    "chars": {
+      "name": "string.quoted.single.crux",
+      "match": "'(\\\\([\\\\'\"nrt0])|[^'\\\\\\n])'"
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.function.crux" },
+            "2": { "name": "entity.name.function.crux" }
+          }
+        },
+        {
+          "match": "\\b(struct|enum|spec|alias)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.crux" },
+            "2": { "name": "entity.name.type.crux" }
+          }
+        },
+        {
+          "match": "\\b(const)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.const.crux" },
+            "2": { "name": "variable.other.constant.crux" }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.crux",
+          "match": "\\b(if|else|while|for|of|when|return|break|continue|after|catch)\\b"
+        },
+        {
+          "name": "keyword.control.flow.crux",
+          "match": "\\b(fail|panic|spawn|with)\\b"
+        },
+        {
+          "name": "keyword.control.import.crux",
+          "match": "\\b(summon|as)\\b"
+        },
+        {
+          "name": "keyword.control.unsafe.crux",
+          "match": "\\b(unchecked)\\b"
+        },
+        {
+          "name": "storage.modifier.security.crux",
+          "match": "\\b(secret|taint)\\b"
+        },
+        {
+          "name": "storage.type.crux",
+          "match": "\\b(fn|let|const|struct|enum|spec|alias)\\b"
+        },
+        {
+          "name": "storage.modifier.crux",
+          "match": "\\b(mut|pass|share|extent|bake)\\b"
+        },
+        {
+          "name": "keyword.operator.logical.crux",
+          "match": "\\b(and|or|not)\\b"
+        },
+        {
+          "name": "constant.language.crux",
+          "match": "\\b(true|false|none)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.crux",
+          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|str|void|usize|isize)\\b"
+        },
+        {
+          "name": "entity.name.type.crux",
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.os.crux",
+          "match": "\\b(os_open|os_read|os_write|os_close|os_fstat|os_mkdir|os_unlink|os_mem_alloc_rw|os_mem_free|os_jit_alloc|os_jit_seal_exec|os_clock_mono_ns|os_random_bytes|os_temp_dir|os_getcwd|os_spawn_wait|os_exit|os_intent_read|os_intent_create_trunc|os_intent_append|os_meta_new|os_meta_size|os_meta_mtime_ns|os_meta_mode|os_meta_kind|os_meta_id)\\b"
+        },
+        {
+          "name": "support.function.builtin.crux",
+          "match": "\\b(syscall|load8|load64|load_f64|store8|store64|store_f64|call_ptr|fn_addr|ct_select|ct_zero|release_secret|ffi_pass_secret|bless_clean|f64_from_i64|f64_to_i64|f64_sqrt|f64_to_bits|f64_from_bits|eval|say)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.crux",
+          "match": "\\b0[xX][0-9a-fA-F][0-9a-fA-F_]*\\b"
+        },
+        {
+          "name": "constant.numeric.float.crux",
+          "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*\\b"
+        },
+        {
+          "match": "\\b([0-9][0-9_]*)(B|KB|MB|GB|TB|ns|us|ms|s|m|h)\\b",
+          "captures": {
+            "1": { "name": "constant.numeric.integer.crux" },
+            "2": { "name": "keyword.other.unit.crux" }
+          }
+        },
+        {
+          "name": "constant.numeric.integer.crux",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.pipe.crux",
+          "match": "\\|>"
+        },
+        {
+          "name": "keyword.operator.arrow.crux",
+          "match": "->|=>"
+        },
+        {
+          "name": "keyword.operator.range.crux",
+          "match": "\\.\\.=|\\.\\."
+        },
+        {
+          "name": "keyword.operator.optional.crux",
+          "match": "\\?\\?|\\?|!"
+        },
+        {
+          "name": "keyword.operator.assignment.compound.crux",
+          "match": "<<=|>>=|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^="
+        },
+        {
+          "name": "keyword.operator.comparison.crux",
+          "match": "==|!=|<=|>="
+        },
+        {
+          "name": "keyword.operator.bitwise.crux",
+          "match": "<<|>>|[&|\\^~]"
+        },
+        {
+          "name": "keyword.operator.arithmetic.crux",
+          "match": "[+\\-*/%=<>]"
+        }
+      ]
+    },
+    "functions-call": {
+      "match": "\\b([a-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": { "name": "entity.name.function.call.crux" }
+      }
+    }
+  }
+}

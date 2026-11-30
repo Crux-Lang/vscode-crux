@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JS syntax and JSON assets
+        run: |
+          node --check src/extension.js
+          node --check src/binary.js
+          node --check src/lsp_client.js
+          node --check src/providers.js
+          node --check src/test_explorer.js
+          node --check src/web/extension.js
+          node -e '
+            const fs = require("fs");
+            for (const f of [
+              "package.json",
+              "icons/crux-icon-theme.json",
+              "syntaxes/crux.tmLanguage.json",
+              "syntaxes/rxd.tmLanguage.json",
+              "language-configuration/crux.language-configuration.json",
+              "language-configuration/rxd.language-configuration.json",
+              "snippets/crux.code-snippets",
+              "snippets/rxd.code-snippets"
+            ]) JSON.parse(fs.readFileSync(f, "utf8"));
+          '
+      - name: Verify VSIX packaging
+        run: python3 scripts/package_vsix.py
