@@ -115,11 +115,19 @@
         },
         {
           "name": "keyword.control.flow.crux",
-          "match": "\\b(fail|panic|spawn|with)\\b"
+          "match": "\\b(fail|panic|spawn|with|ensure)\\b"
         },
         {
           "name": "keyword.control.import.crux",
-          "match": "\\b(summon|as)\\b"
+          "match": "\\b(summon|from|as)\\b"
+        },
+        {
+          "name": "entity.name.namespace.crux",
+          "match": "@[A-Za-z_][A-Za-z0-9_-]*/[A-Za-z_][A-Za-z0-9_/-]*"
+        },
+        {
+          "name": "support.function.directive.crux",
+          "match": "\\b(target|feature)(?=\\s*\\()"
         },
         {
           "name": "keyword.control.unsafe.crux",
@@ -151,7 +159,7 @@
       "patterns": [
         {
           "name": "support.type.primitive.crux",
-          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|str|void|usize|isize)\\b"
+          "match": "\\b(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|u256|u512|u1024|f16|bf16|f32|f64|bool|str|char|void|usize|isize)\\b"
         },
         {
           "name": "entity.name.type.crux",

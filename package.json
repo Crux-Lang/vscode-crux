@@ -2,7 +2,7 @@
   "name": "crux-lang",
   "displayName": "Crux Language Support",
   "description": "Syntax highlighting, formatting, diagnostics, LSP integration, CodeLens, and test runner support for Crux (.rx) and RXD (.rxd).",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "publisher": "Crux-Lang",
   "license": "MIT",
   "icon": "assets/crux-logo.png",
@@ -161,40 +161,36 @@
     "commands": [
       {
         "command": "crux.runFile",
-        "title": "Crux: Run Current File",
+        "title": "Crux: Build & Run Active File",
         "icon": "$(play)"
       },
       {
-        "command": "crux.checkWorkspace",
-        "title": "Crux: Check Workspace (--dead-code --ssa)"
+        "command": "crux.buildFile",
+        "title": "Crux: Build Active File (crux build)"
       },
       {
-        "command": "crux.testWorkspace",
-        "title": "Crux: Run All Tests (crux test)"
+        "command": "crux.checkFile",
+        "title": "Crux: Check Active File (crux check)"
       },
       {
-        "command": "crux.buildWorkspace",
-        "title": "Crux: Build Project (crux build)"
+        "command": "crux.selfcheck",
+        "title": "Crux: Run Compiler Selfcheck (crux selfcheck)"
       },
       {
-        "command": "crux.verifySelfhost",
-        "title": "Crux: Verify Self-Host Fixed Point (crux verify)"
+        "command": "crux.summonTree",
+        "title": "Crux: Show Import Tree (crux summon tree)"
       },
       {
-        "command": "crux.auditOs",
-        "title": "Crux: Audit OS Capabilities (--os)"
+        "command": "crux.summonAudit",
+        "title": "Crux: Audit Capabilities (crux summon audit)"
       },
       {
-        "command": "crux.auditSecurity",
-        "title": "Crux: Audit Security Boundaries (--boundaries)"
-      },
-      {
-        "command": "crux.auditAi",
-        "title": "Crux: Audit ML Kernels (--ai)"
+        "command": "crux.summonConflicts",
+        "title": "Crux: Check Import Conflicts (crux summon conflicts)"
       },
       {
         "command": "crux.explainError",
-        "title": "Crux: Explain Error Code..."
+        "title": "Crux: Explain Error..."
       },
       {
         "command": "crux.restartServer",
@@ -219,7 +215,7 @@
         "properties": {
           "command": {
             "type": "string",
-            "description": "Crux CLI subcommand (build, test, verify, check, compile, audit)."
+            "description": "Crux CLI subcommand (build, check, selfcheck, summon, verify, dwo)."
           },
           "args": {
             "type": "array",

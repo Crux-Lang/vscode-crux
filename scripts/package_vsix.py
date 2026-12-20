@@ -44,9 +44,9 @@ PACKAGE_FILES = [
     "snippets/rxd.code-snippets",
     "src/extension.js",
     "src/binary.js",
-    "src/lsp_client.js",
+    "src/lspClient.js",
     "src/providers.js",
-    "src/test_explorer.js",
+    "src/testExplorer.js",
     "src/web/extension.js",
 ]
 

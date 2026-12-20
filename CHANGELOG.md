@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0
+## 0.1.0
 
 - Added syntax highlighting, snippets, and bracket configuration for `.rx` and `.rxd`.
 - Added `crux lsp` client integration for diagnostics, symbols, hover, go-to-definition, completion, semantic tokens, and formatting.

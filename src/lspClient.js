@@ -7,31 +7,10 @@ const path = require("path");
 const vscode = require("vscode");
 const { locateCruxBinary, findProjectRoot } = require("./binary");
 
-const CAPABILITY_BITS = [
-  [1, "core"],
-  [2, "stdio"],
-  [4, "fs"],
-  [8, "mem"],
-  [16, "jit"],
-  [32, "clock"],
-  [64, "rand"],
-  [128, "proc"],
-  [256, "net"]
-];
-
-function formatCapabilityMask(mask) {
-  const names = [];
-  for (const [bit, label] of CAPABILITY_BITS) {
-    if ((mask & bit) !== 0) {
-      names.push(label);
-    }
-  }
-  return names.length > 0 ? names.join("+") : "core";
-}
-
 /**
  * Minimal JSON-RPC 2.0 client talking to `crux lsp` over Content-Length
- * framed stdio.
+ * framed stdio. Diagnostic categories and capability labels come directly
+ * from the compiler server so client and server never drift.
  */
 class CruxLspClient {
   constructor(output, diagnostics, statusBar) {
@@ -44,8 +23,25 @@ class CruxLspClient {
     this.rxBuffer = Buffer.alloc(0);
     this.ready = false;
     this.binaryPath = null;
+    this.watchedBinary = null;
     this.stopping = false;
     this.debounceTimers = new Map();
+  }
+
+  _watchBinary(binPath) {
+    if (this.watchedBinary === binPath) return;
+    if (this.watchedBinary) {
+      fs.unwatchFile(this.watchedBinary);
+      this.watchedBinary = null;
+    }
+    if (!binPath) return;
+    this.watchedBinary = binPath;
+    fs.watchFile(binPath, { interval: 1500 }, (curr, prev) => {
+      if (curr.mtimeMs > 0 && curr.mtimeMs !== prev.mtimeMs) {
+        this.output.appendLine("[crux] Detected rebuilt crux binary; restarting language server.");
+        this.start();
+      }
+    });
   }
 
   start() {
@@ -69,6 +65,7 @@ class CruxLspClient {
 
     const activeDoc = vscode.window.activeTextEditor ? vscode.window.activeTextEditor.document : null;
     const cwd = findProjectRoot(activeDoc);
+    this._watchBinary(this.binaryPath);
     this.output.appendLine(`[crux] Starting ${this.binaryPath} lsp in ${cwd}`);
 
     this.proc = cp.spawn(this.binaryPath, ["lsp"], {
@@ -99,7 +96,7 @@ class CruxLspClient {
 
       const version = (res.serverInfo && res.serverInfo.version) || "";
       this.statusBar.text = version ? `$(zap) crux ${version}` : "$(zap) crux";
-      this.statusBar.tooltip = `${this.binaryPath} (click to audit active file)`;
+      this.statusBar.tooltip = `${this.binaryPath} (click to audit capabilities)`;
       this.statusBar.show();
 
       for (const doc of vscode.workspace.textDocuments) {
@@ -135,6 +132,14 @@ class CruxLspClient {
     this.pending.clear();
     this.ready = false;
     this.stopping = false;
+  }
+
+  dispose() {
+    this.stop();
+    if (this.watchedBinary) {
+      fs.unwatchFile(this.watchedBinary);
+      this.watchedBinary = null;
+    }
   }
 
   request(method, params) {
@@ -281,8 +286,11 @@ class CruxLspClient {
           ? vscode.DiagnosticSeverity.Warning
           : vscode.DiagnosticSeverity.Error;
         const diag = new vscode.Diagnostic(range, d.message, sev);
-        diag.source = d.source || "crux";
-        if (d.code) diag.code = d.code;
+        diag.source = "Crux";
+        if (typeof d.code === "string" && d.code) {
+          diag.code = d.code;
+        }
+        diag._explainCode = (d.data && d.data.explainCode) || d.code || "";
         return diag;
       });
       this.diagnostics.set(uri, list);
@@ -293,8 +301,8 @@ class CruxLspClient {
       const show = vscode.workspace.getConfiguration("crux").get("statusBar.showCapabilities", true);
       if (!show) return;
 
-      const caps = formatCapabilityMask(msg.params.mask || 1);
-      const osCalls = msg.params.csl24Calls || 0;
+      const caps = msg.params.capabilities || "core";
+      const osCalls = msg.params.osCalls || 0;
       const rawCalls = msg.params.rawSyscalls || 0;
       const wxChecks = msg.params.wxChecks || 0;
       this.statusBar.text = `$(shield) crux: ${caps}`;
@@ -316,7 +324,6 @@ class CruxLspClient {
       return;
     }
 
-    // Fallback syntax precheck if `crux lsp` crashes on malformed input.
     const editor = vscode.window.activeTextEditor;
     if (editor && editor.document && editor.document.languageId === "crux" && this.binaryPath) {
       this._runFallbackCheck(editor.document);
@@ -351,12 +358,21 @@ class CruxLspClient {
             if (parsed.severity !== "error") continue;
             const lineNum = Math.max(0, (parsed.line || 1) - 1);
             const colNum = Math.max(0, (parsed.col || 1) - 1);
+            let msg = parsed.message || "Syntax error";
+            if (msg.length > 0 && msg[0] >= "a" && msg[0] <= "z") {
+              msg = msg[0].toUpperCase() + msg.slice(1);
+            }
+            if (parsed.help) {
+              msg = `${msg} - ${parsed.help}`;
+            }
             const diag = new vscode.Diagnostic(
-              new vscode.Range(lineNum, colNum, lineNum, colNum + 1),
-              parsed.message || "syntax error",
+              new vscode.Range(lineNum, colNum, lineNum, colNum + Math.max(1, parsed.span_len || 1)),
+              msg,
               vscode.DiagnosticSeverity.Error
             );
-            diag.source = "crux";
+            diag.source = "Crux";
+            if (parsed.category) diag.code = parsed.category;
+            diag._explainCode = parsed.code || "";
             found.push(diag);
           } catch {}
         }

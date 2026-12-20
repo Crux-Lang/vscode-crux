@@ -1,15 +1,15 @@
 "use strict";
 
 const vscode = require("vscode");
-const { CruxLspClient } = require("./lsp_client");
+const { CruxLspClient } = require("./lspClient");
 const { registerLanguageProviders, registerCommands } = require("./providers");
-const { registerTestExplorer } = require("./test_explorer");
+const { registerTestExplorer } = require("./testExplorer");
 
 function activate(context) {
   const output = vscode.window.createOutputChannel("Crux");
   const diagnostics = vscode.languages.createDiagnosticCollection("crux");
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-  statusBar.command = "crux.auditOs";
+  statusBar.command = "crux.summonAudit";
 
   const client = new CruxLspClient(output, diagnostics, statusBar);
   client.start();
@@ -24,7 +24,7 @@ function activate(context) {
     vscode.workspace.onDidCloseTextDocument((doc) => client.didClose(doc)),
     ...registerLanguageProviders(client),
     ...registerCommands(client, output),
-    { dispose: () => client.stop() }
+    { dispose: () => client.dispose() }
   );
 
   const testController = registerTestExplorer();

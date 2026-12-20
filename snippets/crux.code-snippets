@@ -61,11 +61,54 @@
   "Scoped Extent": {
     "prefix": "extent",
     "body": [
-      "with extent ${1:ext} = ${2:64KB} {",
+      "with extent ${1:ext}(cap: ${2:64KB}) {",
       "    $0",
       "}"
     ],
     "description": "Lexical extent arena block"
+  },
+  "Summon Selective": {
+    "prefix": "summon",
+    "body": [
+      "summon ${1:std/net/http} [${2:HttpReq, httpTryParse}]"
+    ],
+    "description": "Import specific symbols from a module"
+  },
+  "Summon Group": {
+    "prefix": "summong",
+    "body": [
+      "summon {",
+      "    ${1:std/fmt/json} [${2:JsonObj}]",
+      "    ${3:./helper} [${4:run}]",
+      "}"
+    ],
+    "description": "Grouped module imports"
+  },
+  "Summon Capabilities": {
+    "prefix": "summoncap",
+    "body": [
+      "summon with ${1:fs.read, net.listen} {",
+      "    ${2:std/fs} [${3:fsReadAll}]",
+      "    ${4:@org/pkg} [${5:verify}] with ${6:net.connect}",
+      "}"
+    ],
+    "description": "Capability-restricted module imports"
+  },
+  "Summon Platform Target": {
+    "prefix": "summonwhen",
+    "body": [
+      "summon when target(os: ${1|linux,windows,macos,wasm|}) {",
+      "    ${2:./platform/linux} [${3:getSystemInfo}]",
+      "}"
+    ],
+    "description": "Compile-time target-conditional module import"
+  },
+  "Share Summon Re-Export": {
+    "prefix": "sharesummon",
+    "body": [
+      "share summon ${1:./internal/mod} [${2:PublicFn, PublicType}]"
+    ],
+    "description": "Publicly re-export selected symbols"
   },
   "Open and Read File": {
     "prefix": "osopen",

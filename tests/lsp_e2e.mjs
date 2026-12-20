@@ -4,19 +4,21 @@
 import assert from "assert";
 import cp from "child_process";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EXT_DIR = path.resolve(__dirname, "..");
-const DEFAULT_CRUX_ROOT = path.resolve(EXT_DIR, "..", "crux");
-const CRUX_BIN = process.env.CRUX_BIN || path.join(DEFAULT_CRUX_ROOT, "bin", "crux");
-const CRUX_CWD = fs.existsSync(DEFAULT_CRUX_ROOT) ? DEFAULT_CRUX_ROOT : EXT_DIR;
+const STATIC_ONLY = process.argv.includes("--static-only");
+const CRUX_BIN = process.env.CRUX_BIN || "crux";
+const CRUX_ROOT = process.env.CRUX_ROOT || (CRUX_BIN.includes(path.sep) ? path.resolve(path.dirname(CRUX_BIN), "..") : "");
+const CRUX_CWD = (CRUX_ROOT && fs.existsSync(CRUX_ROOT)) ? CRUX_ROOT : EXT_DIR;
 
 const HARD_KEYWORDS = [
   "let", "mut", "const", "fn", "return", "if", "else", "while", "break", "continue",
   "true", "false", "and", "or", "not", "unchecked", "pass", "struct", "enum", "spec",
-  "alias", "extent", "share", "summon", "as", "when", "for", "of", "with",
+  "alias", "extent", "share", "summon", "from", "as", "when", "for", "of", "with",
   "after", "spawn", "bake", "fail", "catch", "panic", "none", "secret", "taint"
 ];
 
@@ -69,9 +71,12 @@ for (const kw of HARD_KEYWORDS) {
 checkRegexes(cruxTm);
 checkRegexes(rxdTm);
 console.log(`[PASS] Grammars, configs, snippets, and all ${HARD_KEYWORDS.length} keywords validated.`);
+if (STATIC_ONLY) {
+  process.exit(0);
+}
 
 // 2. Live JSON-RPC 2.0 E2E checks against `crux lsp`.
-if (!fs.existsSync(CRUX_BIN)) {
+if (CRUX_BIN.includes(path.sep) && !fs.existsSync(CRUX_BIN)) {
   throw new Error(`crux binary not found at ${CRUX_BIN}; set CRUX_BIN=/path/to/crux`);
 }
 
@@ -142,7 +147,7 @@ function waitFor(pred, label) {
     params: { processId: process.pid, rootUri: null, capabilities: {} }
   });
   const initRes = await waitFor((m) => m.id === 1, "initialize");
-  assert.strictEqual(initRes.result.serverInfo.version, "1.8.0");
+  assert.strictEqual(initRes.result.serverInfo.version, "0.1.0");
   assert.strictEqual(initRes.result.capabilities.documentFormattingProvider, true);
   assert(initRes.result.capabilities.semanticTokensProvider.legend.tokenModifiers.includes("secret"));
   assert(initRes.result.capabilities.semanticTokensProvider.legend.tokenModifiers.includes("osContract"));
@@ -150,19 +155,24 @@ function waitFor(pred, label) {
 
   const uri = "file:///tmp/crux_lsp_e2e_test.rx";
   const goodSrc = [
+    "/* /* fn fake_commented() -> i64 { return 0 } */ */",
     "const MAGIC: i64 = 42",
     "mut g_val: i64 = 1",
     "struct Vec2 { x: i64, y: i64 }",
     "enum Mode { Fast, Safe }",
     "bake fn double_it(v: i64) -> i64 {",
+    "if v > 0 {",
     "\treturn v * 2   ",
+    "}",
+    "return 0",
     "}",
     "fn os_open(p: i64, f: i64, m: i64) -> i64 { return 0 }",
     "fn main() -> i64 {",
-    "    let s: i64 = \"{\\\"text\\\":1}\"",
+    "    let s: str = \"{\\\"text\\\":1}\"",
     "    let k: secret i64 = 9",
     "    let r_open: i64 = os_open(0, 1, 0)",
-    "    return double_it(MAGIC) + g_val + release_secret(k) + r_open + s - s",
+    "    let inferred_sum = double_it(MAGIC)",
+    "    return inferred_sum + g_val + release_secret(k) + r_open + s.len()",
     "}"
   ].join("\n");
 
@@ -175,6 +185,7 @@ function waitFor(pred, label) {
   assert.strictEqual(d1.params.diagnostics.length, 0);
   const cap1 = await waitFor((m) => m.method === "crux/osCapabilities", "crux/osCapabilities");
   assert((cap1.params.mask & 4) !== 0);
+  assert(typeof cap1.params.capabilities === "string" && cap1.params.capabilities.includes("fs"));
 
   send({ jsonrpc: "2.0", id: 2, method: "textDocument/documentSymbol", params: { textDocument: { uri } } });
   const symRes = await waitFor((m) => m.id === 2, "documentSymbol");
@@ -182,19 +193,32 @@ function waitFor(pred, label) {
   for (const want of ["double_it", "main", "Vec2", "Mode", "MAGIC", "g_val"]) {
     assert(names.includes(want), `Missing documentSymbol ${want}`);
   }
+  assert(!names.includes("fake_commented"), "Nested block comment leaked into documentSymbol");
   for (const sym of symRes.result) {
     assert(sym.range && sym.selectionRange && typeof sym.range.start.line === "number");
   }
 
-  send({ jsonrpc: "2.0", id: 3, method: "textDocument/hover", params: { textDocument: { uri }, position: { line: 12, character: 14 } } });
+  send({ jsonrpc: "2.0", id: 3, method: "textDocument/hover", params: { textDocument: { uri }, position: { line: 16, character: 26 } } });
   const hovRes = await waitFor((m) => m.id === 3, "hover");
   assert(hovRes.result && hovRes.result.contents.value.includes("bake fn double_it(v: i64) -> i64"));
 
-  send({ jsonrpc: "2.0", id: 4, method: "textDocument/definition", params: { textDocument: { uri }, position: { line: 12, character: 14 } } });
+  send({ jsonrpc: "2.0", id: 4, method: "textDocument/definition", params: { textDocument: { uri }, position: { line: 16, character: 26 } } });
   const defRes = await waitFor((m) => m.id === 4, "definition");
-  assert.strictEqual(defRes.result.range.start.line, 4);
+  assert.strictEqual(defRes.result.range.start.line, 5);
 
-  send({ jsonrpc: "2.0", id: 5, method: "textDocument/completion", params: { textDocument: { uri }, position: { line: 12, character: 4 } } });
+  send({ jsonrpc: "2.0", id: 40, method: "textDocument/hover", params: { textDocument: { uri }, position: { line: 17, character: 14 } } });
+  const infHov = await waitFor((m) => m.id === 40, "inferred local hover");
+  assert(infHov.result && infHov.result.contents.value.includes("let inferred_sum: i64"), `Expected inferred i64 hover, got ${JSON.stringify(infHov.result)}`);
+
+  send({ jsonrpc: "2.0", id: 41, method: "textDocument/hover", params: { textDocument: { uri }, position: { line: 17, character: 58 } } });
+  const locHov = await waitFor((m) => m.id === 41, "local hover");
+  assert(locHov.result && locHov.result.contents.value.includes("let r_open: i64 = os_open(0, 1, 0)"));
+
+  send({ jsonrpc: "2.0", id: 42, method: "textDocument/definition", params: { textDocument: { uri }, position: { line: 17, character: 58 } } });
+  const locDef = await waitFor((m) => m.id === 42, "local definition");
+  assert.strictEqual(locDef.result.range.start.line, 15);
+
+  send({ jsonrpc: "2.0", id: 5, method: "textDocument/completion", params: { textDocument: { uri }, position: { line: 16, character: 4 } } });
   const cmpRes = await waitFor((m) => m.id === 5, "completion");
   const cmpLabels = new Set(cmpRes.result.map((c) => c.label));
   for (const kw of HARD_KEYWORDS) {
@@ -204,7 +228,11 @@ function waitFor(pred, label) {
 
   send({ jsonrpc: "2.0", id: 6, method: "textDocument/formatting", params: { textDocument: { uri }, options: { tabSize: 4, insertSpaces: true } } });
   const fmtRes = await waitFor((m) => m.id === 6, "formatting");
-  assert(fmtRes.result.length === 1 && fmtRes.result[0].newText.includes("    return v * 2\n") && !fmtRes.result[0].newText.includes("\t"));
+  assert(
+    fmtRes.result.length === 1 &&
+    fmtRes.result[0].newText.includes("    if v > 0 {\n        return v * 2\n    }\n    return 0\n") &&
+    !fmtRes.result[0].newText.includes("\t")
+  );
 
   send({ jsonrpc: "2.0", id: 7, method: "textDocument/semanticTokens/full", params: { textDocument: { uri } } });
   const semRes = await waitFor((m) => m.id === 7, "semanticTokens");
@@ -223,8 +251,15 @@ function waitFor(pred, label) {
     method: "textDocument/didChange",
     params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: badSrc }] }
   });
-  const d2 = await waitFor((m) => m.method === "textDocument/publishDiagnostics", "E-OS-002 diag");
-  assert(d2.params.diagnostics.length >= 1 && d2.params.diagnostics[0].code === "E-OS-002");
+  const d2 = await waitFor((m) => m.method === "textDocument/publishDiagnostics", "zero-ABI rule diag");
+  assert(
+    d2.params.diagnostics.length >= 1 &&
+    d2.params.diagnostics[0].code === "zero-ABI rule" &&
+    d2.params.diagnostics[0].source === "Crux" &&
+    d2.params.diagnostics[0].data &&
+    d2.params.diagnostics[0].data.explainCode === "E-OS-002",
+    `Expected plain-English 'zero-ABI rule' with explainCode E-OS-002, got ${JSON.stringify(d2.params.diagnostics)}`
+  );
 
   send({
     jsonrpc: "2.0",
@@ -233,7 +268,14 @@ function waitFor(pred, label) {
     params: { textDocument: { uri }, context: { diagnostics: d2.params.diagnostics } }
   });
   const actRes = await waitFor((m) => m.id === 8, "codeAction");
-  assert(actRes.result.length === 1 && actRes.result[0].title.includes("E-OS-002"));
+  assert(
+    actRes.result.length === 1 &&
+    actRes.result[0].title === "How to fix (zero-ABI rule)" &&
+    actRes.result[0].command &&
+    actRes.result[0].command.command === "crux.explainError" &&
+    actRes.result[0].command.arguments[0] === "E-OS-002",
+    `Unexpected codeAction result: ${JSON.stringify(actRes.result)}`
+  );
 
   send({
     jsonrpc: "2.0",
@@ -241,7 +283,20 @@ function waitFor(pred, label) {
     params: { textDocument: { uri, version: 3 }, contentChanges: [{ text: "fn main() -> i64 {\n    let s = \"unterminated\n    return 0\n}\n" }] }
   });
   const d3 = await waitFor((m) => m.method === "textDocument/publishDiagnostics", "syntax precheck");
-  assert(d3.params.diagnostics.length === 1 && d3.params.diagnostics[0].message.includes("unterminated string"));
+  assert(d3.params.diagnostics.length === 1 && d3.params.diagnostics[0].message.toLowerCase().includes("unterminated string"));
+  assert.strictEqual(d3.params.diagnostics[0].code, "syntax");
+  assert.strictEqual(d3.params.diagnostics[0].source, "Crux");
+
+  send({
+    jsonrpc: "2.0",
+    method: "textDocument/didChange",
+    params: { textDocument: { uri, version: 4 }, contentChanges: [{ text: "fn main() -> i64 {\n    let bad: i64 = true\n    return bad\n}\n" }] }
+  });
+  const d4 = await waitFor((m) => m.method === "textDocument/publishDiagnostics", "sema type mismatch diag");
+  assert(
+    d4.params.diagnostics.some((d) => d.code === "type mismatch" && d.data && d.data.explainCode === "E-TYP-001"),
+    `Expected plain-English 'type mismatch' with explainCode E-TYP-001, got ${JSON.stringify(d4.params.diagnostics)}`
+  );
 
   for (let i = 0; i < 50; i++) {
     send({
@@ -251,6 +306,91 @@ function waitFor(pred, label) {
     });
     const dn = await waitFor((m) => m.method === "textDocument/publishDiagnostics", `edit ${i}`);
     assert.strictEqual(dn.params.diagnostics.length, 0);
+  }
+
+  // Cross-file transitive `summon` (entry -> mid -> leaf) + percent-encoded space path verification.
+  const xfDir = fs.mkdtempSync(path.join(os.tmpdir(), "crux lsp xfile "));
+  try {
+    const leafPath = path.join(xfDir, "leaf.rx");
+    const midPath = path.join(xfDir, "mid.rx");
+    const entryPath = path.join(xfDir, "entry.rx");
+    fs.writeFileSync(leafPath, "// leaf module\nshare fn remoteAdd(a: i64, b: i64) -> i64 { return a + b }\n");
+    fs.writeFileSync(midPath, "summon leaf\nshare fn midWrap(x: i64) -> i64 { return remoteAdd(x, 1) }\n");
+    const entrySrc = "summon mid\nfn main() -> i64 {\n    return remoteAdd(2, 3)\n}\n";
+    fs.writeFileSync(entryPath, entrySrc);
+    const enc = (p) => `file://${p.replace(/ /g, "%20")}`;
+    const entryUri = enc(entryPath);
+    const leafUri = enc(leafPath);
+
+    send({
+      jsonrpc: "2.0",
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri: entryUri, languageId: "crux", version: 1, text: entrySrc } }
+    });
+    const xfDiag = await waitFor((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === entryUri, "xfile diags");
+    assert.strictEqual(xfDiag.params.diagnostics.length, 0);
+
+    send({ jsonrpc: "2.0", id: 91, method: "textDocument/hover", params: { textDocument: { uri: entryUri }, position: { line: 2, character: 14 } } });
+    const xfHov = await waitFor((m) => m.id === 91, "xfile hover");
+    assert(xfHov.result && xfHov.result.contents.value.includes("share fn remoteAdd(a: i64, b: i64) -> i64"));
+
+    send({ jsonrpc: "2.0", id: 92, method: "textDocument/definition", params: { textDocument: { uri: entryUri }, position: { line: 2, character: 14 } } });
+    const xfDef = await waitFor((m) => m.id === 92, "xfile definition");
+    assert.strictEqual(xfDef.result.uri, leafUri);
+    assert.strictEqual(xfDef.result.range.start.line, 1);
+
+    // Grouped slash-path + `share summon` re-export go-to-original-declaration in LSP.
+    const subDir = path.join(xfDir, "sub");
+    fs.mkdirSync(subDir, { recursive: true });
+    const modPath = path.join(subDir, "calc.rx");
+    const facadePath = path.join(xfDir, "facade.rx");
+    const grpEntryPath = path.join(xfDir, "grp_entry.rx");
+    fs.writeFileSync(modPath, "share fn remoteMul(a: i64, b: i64) -> i64 { return a * b }\n");
+    fs.writeFileSync(facadePath, "share summon ./sub/calc [remoteMul]\n");
+    const grpSrc = "summon {\n    ./facade [remoteMul]\n}\nfn main() -> i64 {\n    return remoteMul(6, 7)\n}\n";
+    fs.writeFileSync(grpEntryPath, grpSrc);
+    const grpUri = enc(grpEntryPath);
+    const modUri = enc(modPath);
+
+    send({
+      jsonrpc: "2.0",
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri: grpUri, languageId: "crux", version: 1, text: grpSrc } }
+    });
+    const grpDiag = await waitFor((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === grpUri, "grouped summon diags");
+    assert.strictEqual(grpDiag.params.diagnostics.length, 0);
+
+    send({ jsonrpc: "2.0", id: 93, method: "textDocument/definition", params: { textDocument: { uri: grpUri }, position: { line: 4, character: 14 } } });
+    const grpDef = await waitFor((m) => m.id === 93, "re-export definition");
+    assert.strictEqual(grpDef.result.uri, modUri);
+    assert.strictEqual(grpDef.result.range.start.line, 0);
+
+    // All real migrated files (bootstrap + compiler + tests) must report 0 diagnostics in LSP.
+    const realFiles = [
+      "bootstrap/seed/parse/program.rx",
+      "compiler/codegen/release/alu.rx",
+      "compiler/parse/module.rx",
+      "compiler/tests/imports.rx"
+    ];
+    if (CRUX_ROOT && fs.existsSync(path.join(CRUX_ROOT, realFiles[0]))) {
+      for (const rel of realFiles) {
+        const realPath = path.join(CRUX_ROOT, rel);
+        const realText = fs.readFileSync(realPath, "utf8");
+        const realUri = enc(realPath);
+        send({
+          jsonrpc: "2.0",
+          method: "textDocument/didOpen",
+          params: { textDocument: { uri: realUri, languageId: "crux", version: 1, text: realText } }
+        });
+        const realDiag = await waitFor((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === realUri, `real file ${rel}`);
+        assert.strictEqual(realDiag.params.diagnostics.length, 0, `Unexpected diagnostics in ${rel}: ${JSON.stringify(realDiag.params.diagnostics)}`);
+        send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri: realUri } } });
+        const closedDiag = await waitFor((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === realUri, `didClose ${rel}`);
+        assert.strictEqual(closedDiag.params.diagnostics.length, 0);
+      }
+    }
+  } finally {
+    fs.rmSync(xfDir, { recursive: true, force: true });
   }
 
   send({ jsonrpc: "2.0", id: 99, method: "textDocument/unknownTestMethod", params: {} });
@@ -263,7 +403,7 @@ function waitFor(pred, label) {
 
   const exitCode = await new Promise((resolve) => proc.on("exit", resolve));
   assert.strictEqual(exitCode, 0);
-  console.log("[PASS] Live crux lsp E2E passed (14/14 checks).");
+  console.log("[PASS] Live crux lsp E2E passed (25/25 checks).");
 })().catch((err) => {
   console.error("FAIL:", err);
   proc.kill();

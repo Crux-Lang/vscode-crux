@@ -5,8 +5,8 @@ Language support for **Crux (`.rx`)** and **RXD (`.rxd`)** manifests in Visual S
 ## Features
 
 - **Syntax highlighting, icons, and brackets:** TextMate grammars and custom `.rx` / `.rxd` file icons (plus an optional **Crux File Icons** icon theme), nested `/* /* */ */` block comments, `"text {expr}"` string interpolation, unit suffixes, bidirectional character checks, and `.rxd` manifest highlighting.
-- **Language server integration:** Connects to the `crux lsp` command from the Crux compiler for diagnostics, `crux explain` quick-fixes, document outline symbols, hover info, go-to-definition, completion, semantic tokens (`secret`, `tainted`, `unchecked`, `bakePure`, `osContract`), and formatting.
-- **Project tools:** CodeLens shortcuts above `fn main()` and in `crux.rxd`, workspace tasks (`build`, `test`, `check`, `verify`), status bar OS capability indicator, and Test Explorer integration.
+- **Language server integration:** Connects to `crux lsp` for plain-English diagnostics, `crux --explain` quick-fixes, document outline symbols, hover info, go-to-definition, completion, semantic tokens, and formatting.
+- **Project tools:** CodeLens shortcuts above `fn main()` and in `crux.rxd`, `summon` dependency commands (`tree`, `audit`, `conflicts`), workspace tasks (`build`, `check`, `selfcheck`, `summon tree`, `summon audit`), status bar OS capability indicator, and Test Explorer integration for `tests/run_all.rx` suites.
 - **Web extension entry:** Lightweight declarative grammar/config support (`src/web/extension.js`) for browser-based editors such as `vscode.dev`.
 
 ## Requirements
@@ -19,13 +19,19 @@ Build a `.vsix` package with Python 3 (no `npm` build step required):
 
 ```sh
 python3 scripts/package_vsix.py
-code --install-extension crux-lang-1.0.0.vsix
+code --install-extension crux-lang-0.1.0.vsix
 ```
 
-Or run the end-to-end verification tests (requires `node` and a built `crux` binary):
+Validate grammars, snippets, and icons locally:
 
 ```sh
-CRUX_BIN=../crux/bin/crux node tests/lsp_e2e.mjs
+node tests/lsp_e2e.mjs --static-only
+```
+
+Or run the full live LSP end-to-end suite against a built `crux` binary:
+
+```sh
+CRUX_BIN=/path/to/crux node tests/lsp_e2e.mjs
 ```
 
 ## License

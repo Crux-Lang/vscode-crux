@@ -1,6 +1,7 @@
 "use strict";
 
 const cp = require("child_process");
+const os = require("os");
 const path = require("path");
 const vscode = require("vscode");
 const { locateCruxBinary, findProjectRoot } = require("./binary");
@@ -22,23 +23,34 @@ function toSymbolKind(kind) {
   if (kind === 12) return vscode.SymbolKind.Function;
   if (kind === 23) return vscode.SymbolKind.Struct;
   if (kind === 10) return vscode.SymbolKind.Enum;
+  if (kind === 11) return vscode.SymbolKind.Interface;
   if (kind === 14) return vscode.SymbolKind.Constant;
   return vscode.SymbolKind.Variable;
 }
 
 function toCompletionKind(kind) {
   if (kind === 3) return vscode.CompletionItemKind.Function;
-  if (kind === 22) return vscode.CompletionItemKind.Struct;
+  if (kind === 6) return vscode.CompletionItemKind.Variable;
+  if (kind === 8) return vscode.CompletionItemKind.Interface;
   if (kind === 13) return vscode.CompletionItemKind.Enum;
-  if (kind === 21) return vscode.CompletionItemKind.Constant;
   if (kind === 14) return vscode.CompletionItemKind.Keyword;
+  if (kind === 21) return vscode.CompletionItemKind.Constant;
+  if (kind === 22) return vscode.CompletionItemKind.Struct;
   return vscode.CompletionItemKind.Text;
 }
 
-function runInTerminal(title, commandLine, cwd) {
+function shellQuote(arg) {
+  if (process.platform === "win32") {
+    return `"${String(arg).replace(/"/g, '\\"')}"`;
+  }
+  return `'${String(arg).replace(/'/g, "'\\''")}'`;
+}
+
+function runCommandInTerminal(title, bin, args, cwd, trailingRunBin) {
   const term = vscode.window.createTerminal({ name: title, cwd });
   term.show();
-  term.sendText(commandLine);
+  const cmd = [shellQuote(bin), ...args.map(shellQuote)].join(" ");
+  term.sendText(trailingRunBin ? `${cmd} && ${shellQuote(trailingRunBin)}` : cmd);
 }
 
 function registerLanguageProviders(client) {
@@ -92,7 +104,7 @@ function registerLanguageProviders(client) {
         if (!Array.isArray(res)) return [];
         return res.map((item) => new vscode.CompletionItem(item.label, toCompletionKind(item.kind)));
       }
-    }, ".", "_"),
+    }, ".", "/", "[", "_"),
 
     vscode.languages.registerDocumentFormattingEditProvider(selCrux, {
       async provideDocumentFormattingEdits(doc) {
@@ -116,20 +128,34 @@ function registerLanguageProviders(client) {
     }, SEMANTIC_LEGEND),
 
     vscode.languages.registerCodeActionsProvider(selCrux, {
-      provideCodeActions(_doc, _range, ctx) {
-        const actions = [];
-        for (const diag of ctx.diagnostics) {
-          if (typeof diag.code !== "string" || !diag.code) continue;
-          const act = new vscode.CodeAction(`Crux: Explain ${diag.code}`, vscode.CodeActionKind.QuickFix);
-          act.command = {
-            title: `Explain ${diag.code}`,
-            command: "crux.explainError",
-            arguments: [diag.code]
-          };
-          act.diagnostics = [diag];
-          actions.push(act);
-        }
-        return actions;
+      async provideCodeActions(doc, range, ctx) {
+        if (!ctx.diagnostics || ctx.diagnostics.length === 0) return [];
+        const wireDiags = ctx.diagnostics.map((diag) => ({
+          code: typeof diag.code === "string" ? diag.code : "",
+          message: diag.message,
+          data: { explainCode: diag._explainCode || "" }
+        }));
+        const res = await client.request("textDocument/codeAction", {
+          textDocument: { uri: doc.uri.toString() },
+          range: {
+            start: { line: range.start.line, character: range.start.character },
+            end: { line: range.end.line, character: range.end.character }
+          },
+          context: { diagnostics: wireDiags }
+        });
+        if (!Array.isArray(res)) return [];
+        return res.map((item) => {
+          const act = new vscode.CodeAction(item.title, vscode.CodeActionKind.QuickFix);
+          if (item.command) {
+            act.command = {
+              title: item.command.title || item.title,
+              command: item.command.command,
+              arguments: item.command.arguments || []
+            };
+          }
+          act.diagnostics = ctx.diagnostics;
+          return act;
+        });
       }
     }),
 
@@ -145,18 +171,17 @@ function registerLanguageProviders(client) {
             if (!/^\s*fn\s+main\s*\(/.test(lines[i])) continue;
             const pos = new vscode.Range(i, 0, i, 0);
             lenses.push(
-              new vscode.CodeLens(pos, { title: "$(play) Run", command: "crux.runFile" }),
-              new vscode.CodeLens(pos, { title: "$(shield) Audit --os", command: "crux.auditOs" }),
-              new vscode.CodeLens(pos, { title: "$(lock) Audit --boundaries", command: "crux.auditSecurity" })
+              new vscode.CodeLens(pos, { title: "$(play) Build & Run", command: "crux.runFile" }),
+              new vscode.CodeLens(pos, { title: "$(list-tree) Import Tree", command: "crux.summonTree" }),
+              new vscode.CodeLens(pos, { title: "$(shield) Audit Capabilities", command: "crux.summonAudit" })
             );
             break;
           }
         } else if (path.basename(doc.fileName) === "crux.rxd") {
           const top = new vscode.Range(0, 0, 0, 0);
           lenses.push(
-            new vscode.CodeLens(top, { title: "$(tools) Build", command: "crux.buildWorkspace" }),
-            new vscode.CodeLens(top, { title: "$(beaker) Test All", command: "crux.testWorkspace" }),
-            new vscode.CodeLens(top, { title: "$(verified) Verify", command: "crux.verifySelfhost" })
+            new vscode.CodeLens(top, { title: "$(tools) Build", command: "crux.buildFile" }),
+            new vscode.CodeLens(top, { title: "$(verified) Selfcheck", command: "crux.selfcheck" })
           );
         }
         return lenses;
@@ -167,11 +192,13 @@ function registerLanguageProviders(client) {
       provideTasks() {
         const bin = locateCruxBinary() || "crux";
         const cwd = findProjectRoot(null);
+        const outBin = path.join(os.tmpdir(), "crux_app");
         const specs = [
-          ["build", ["build", "crux.rxd"]],
-          ["test", ["test", "crux.rxd"]],
-          ["check", ["check", "--dead-code", "--ssa", "--manifest", "crux.rxd"]],
-          ["verify", ["verify", "crux.rxd"]]
+          ["build", ["build", "--release", "-o", outBin, "main.rx"]],
+          ["check", ["check", "main.rx"]],
+          ["selfcheck", ["selfcheck"]],
+          ["summon tree", ["summon", "tree", "main.rx"]],
+          ["summon audit", ["summon", "audit", "main.rx"]]
         ];
         return specs.map(([label, args]) => new vscode.Task(
           { type: "crux", command: label, args },
@@ -189,41 +216,35 @@ function registerLanguageProviders(client) {
 }
 
 function registerCommands(client, output) {
-  const fileCommands = [
-    ["crux.runFile", "Crux Run", (f) => `run "${f}"`],
-    ["crux.auditOs", "Crux Audit --os", (f) => `audit --os "${f}"`],
-    ["crux.auditSecurity", "Crux Audit --boundaries", (f) => `audit --boundaries "${f}"`],
-    ["crux.auditAi", "Crux Audit --ai", (f) => `audit --ai "${f}"`]
-  ];
-
-  const workspaceCommands = [
-    ["crux.buildWorkspace", "Crux Build", "build crux.rxd"],
-    ["crux.testWorkspace", "Crux Test", "test crux.rxd"],
-    ["crux.checkWorkspace", "Crux Check", "check --dead-code --ssa --manifest crux.rxd"],
-    ["crux.verifySelfhost", "Crux Verify", "verify crux.rxd"]
-  ];
-
   const disposables = [];
+  const runOut = path.join(os.tmpdir(), "crux_run");
 
-  for (const [id, title, buildArgs] of fileCommands) {
+  const fileCommands = [
+    ["crux.runFile", "Crux Run", (f) => ["build", "--release", "-o", runOut, f], runOut],
+    ["crux.buildFile", "Crux Build", (f) => ["build", "--release", "-o", runOut, f], null],
+    ["crux.checkFile", "Crux Check", (f) => ["check", f], null],
+    ["crux.summonTree", "Crux Import Tree", (f) => ["summon", "tree", f], null],
+    ["crux.summonAudit", "Crux Capability Audit", (f) => ["summon", "audit", f], null],
+    ["crux.summonConflicts", "Crux Import Conflicts", (f) => ["summon", "conflicts", f], null]
+  ];
+
+  for (const [id, title, buildArgs, runAfter] of fileCommands) {
     disposables.push(vscode.commands.registerCommand(id, () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
       const bin = locateCruxBinary() || "crux";
       const cwd = findProjectRoot(editor.document);
-      runInTerminal(title, `"${bin}" ${buildArgs(editor.document.fileName)}`, cwd);
-    }));
-  }
-
-  for (const [id, title, args] of workspaceCommands) {
-    disposables.push(vscode.commands.registerCommand(id, () => {
-      const bin = locateCruxBinary() || "crux";
-      const doc = vscode.window.activeTextEditor ? vscode.window.activeTextEditor.document : null;
-      runInTerminal(title, `"${bin}" ${args}`, findProjectRoot(doc));
+      runCommandInTerminal(title, bin, buildArgs(editor.document.fileName), cwd, runAfter);
     }));
   }
 
   disposables.push(
+    vscode.commands.registerCommand("crux.selfcheck", () => {
+      const bin = locateCruxBinary() || "crux";
+      const doc = vscode.window.activeTextEditor ? vscode.window.activeTextEditor.document : null;
+      runCommandInTerminal("Crux Selfcheck", bin, ["selfcheck"], findProjectRoot(doc), null);
+    }),
+
     vscode.commands.registerCommand("crux.explainError", async (codeArg) => {
       const bin = locateCruxBinary();
       if (!bin) {
@@ -231,14 +252,14 @@ function registerCommands(client, output) {
         return;
       }
       const code = codeArg || await vscode.window.showInputBox({
-        prompt: "Enter a Crux diagnostic code (e.g., E-OS-002, E-SEC-001, E-EOP-001)",
-        placeHolder: "E-OS-002"
+        prompt: "Enter a Crux error category (e.g., syntax, type mismatch, capability denied, import conflict)",
+        placeHolder: "type mismatch"
       });
       if (!code) return;
 
       cp.execFile(bin, ["explain", code], (_err, stdout, stderr) => {
         const text = (stdout || stderr || "").trim();
-        output.appendLine(`\n=== crux explain ${code} ===\n${text}`);
+        output.appendLine(`\n=== Crux Help ===\n${text}`);
         output.show(true);
       });
     }),

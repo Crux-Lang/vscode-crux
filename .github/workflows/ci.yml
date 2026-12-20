@@ -13,26 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Check JS syntax and JSON assets
+      - name: Check JS syntax, grammars, snippets, and icons
         run: |
-          node --check src/extension.js
-          node --check src/binary.js
-          node --check src/lsp_client.js
-          node --check src/providers.js
-          node --check src/test_explorer.js
-          node --check src/web/extension.js
-          node -e '
-            const fs = require("fs");
-            for (const f of [
-              "package.json",
-              "icons/crux-icon-theme.json",
-              "syntaxes/crux.tmLanguage.json",
-              "syntaxes/rxd.tmLanguage.json",
-              "language-configuration/crux.language-configuration.json",
-              "language-configuration/rxd.language-configuration.json",
-              "snippets/crux.code-snippets",
-              "snippets/rxd.code-snippets"
-            ]) JSON.parse(fs.readFileSync(f, "utf8"));
-          '
+          for f in src/*.js src/web/*.js tests/*.mjs; do
+            node --check "$f"
+          done
+          node tests/lsp_e2e.mjs --static-only
       - name: Verify VSIX packaging
-        run: python3 scripts/package_vsix.py
+        run: |
+          python3 -B scripts/package_vsix.py
+          rm -f *.vsix
