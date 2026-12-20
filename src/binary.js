@@ -44,6 +44,9 @@ function locateCruxBinary() {
     path.join(os.homedir(), ".crux", "bin", exe),
     path.join(os.homedir(), ".local", "bin", exe)
   ];
+  if (process.platform === "win32" && process.env.LOCALAPPDATA) {
+    homeCandidates.unshift(path.join(process.env.LOCALAPPDATA, "crux", "bin", exe));
+  }
   for (const candidate of homeCandidates) {
     if (isFile(candidate)) {
       return candidate;

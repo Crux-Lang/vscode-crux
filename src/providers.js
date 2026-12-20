@@ -46,10 +46,25 @@ function shellQuote(arg) {
   return `'${String(arg).replace(/'/g, "'\\''")}'`;
 }
 
+function defaultBuildTarget() {
+  if (process.platform === "win32") return "x86_64-windows-none";
+  if (process.platform === "darwin") {
+    return process.arch === "arm64" ? "aarch64-macos-none" : "x86_64-darwin-none";
+  }
+  if (process.arch === "arm64") return "aarch64-linux-none";
+  if (process.arch === "riscv64") return "riscv64-linux-none";
+  return "x86_64-linux-none";
+}
+
 function runCommandInTerminal(title, bin, args, cwd, trailingRunBin) {
   const term = vscode.window.createTerminal({ name: title, cwd });
   term.show();
   const cmd = [shellQuote(bin), ...args.map(shellQuote)].join(" ");
+  if (process.platform === "win32") {
+    const psCmd = `& ${cmd}`;
+    term.sendText(trailingRunBin ? `${psCmd}; if ($?) { & ${shellQuote(trailingRunBin)} }` : psCmd);
+    return;
+  }
   term.sendText(trailingRunBin ? `${cmd} && ${shellQuote(trailingRunBin)}` : cmd);
 }
 
@@ -192,9 +207,10 @@ function registerLanguageProviders(client) {
       provideTasks() {
         const bin = locateCruxBinary() || "crux";
         const cwd = findProjectRoot(null);
-        const outBin = path.join(os.tmpdir(), "crux_app");
+        const outBin = path.join(os.tmpdir(), process.platform === "win32" ? "crux_app.exe" : "crux_app");
+        const target = defaultBuildTarget();
         const specs = [
-          ["build", ["build", "--release", "-o", outBin, "main.rx"]],
+          ["build", ["build", "--release", `--target=${target}`, "-o", outBin, "main.rx"]],
           ["check", ["check", "main.rx"]],
           ["selfcheck", ["selfcheck"]],
           ["summon tree", ["summon", "tree", "main.rx"]],
@@ -217,11 +233,12 @@ function registerLanguageProviders(client) {
 
 function registerCommands(client, output) {
   const disposables = [];
-  const runOut = path.join(os.tmpdir(), "crux_run");
+  const runOut = path.join(os.tmpdir(), process.platform === "win32" ? "crux_run.exe" : "crux_run");
+  const target = defaultBuildTarget();
 
   const fileCommands = [
-    ["crux.runFile", "Crux Run", (f) => ["build", "--release", "-o", runOut, f], runOut],
-    ["crux.buildFile", "Crux Build", (f) => ["build", "--release", "-o", runOut, f], null],
+    ["crux.runFile", "Crux Run", (f) => ["build", "--release", `--target=${target}`, "-o", runOut, f], runOut],
+    ["crux.buildFile", "Crux Build", (f) => ["build", "--release", `--target=${target}`, "-o", runOut, f], null],
     ["crux.checkFile", "Crux Check", (f) => ["check", f], null],
     ["crux.summonTree", "Crux Import Tree", (f) => ["summon", "tree", f], null],
     ["crux.summonAudit", "Crux Capability Audit", (f) => ["summon", "audit", f], null],
