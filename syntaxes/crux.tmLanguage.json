@@ -175,7 +175,7 @@
         },
         {
           "name": "support.function.builtin.crux",
-          "match": "\\b(syscall|load8|load64|load_f64|store8|store64|store_f64|call_ptr|fn_addr|ct_select|ct_zero|release_secret|ffi_pass_secret|bless_clean|f64_from_i64|f64_to_i64|f64_sqrt|f64_to_bits|f64_from_bits|eval|say)\\b"
+          "match": "\\b(syscall|load8|load64|load_f64|store8|store64|store_f64|call_ptr|fn_addr|ct_select|ct_zero|release_secret|ffi_pass_secret|bless_clean|f64_from_i64|f64_to_i64|f64_sqrt|f64_to_bits|f64_from_bits|eval|say|ask)\\b"
         }
       ]
     },
