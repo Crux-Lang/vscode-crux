@@ -237,7 +237,7 @@ function registerCommands(client, output) {
   const target = defaultBuildTarget();
 
   const fileCommands = [
-    ["crux.runFile", "Crux Run", (f) => ["build", "--release", `--target=${target}`, "-o", runOut, f], runOut],
+    ["crux.runFile", "Crux Run", (f) => ["run", f], null],
     ["crux.buildFile", "Crux Build", (f) => ["build", "--release", `--target=${target}`, "-o", runOut, f], null],
     ["crux.checkFile", "Crux Check", (f) => ["check", f], null],
     ["crux.summonTree", "Crux Import Tree", (f) => ["summon", "tree", f], null],
